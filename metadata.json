@@ -1,0 +1,6 @@
+{
+  "name": "SPK Jasa Internet",
+  "description": "Generator dan editor Surat Perintah Kerja (SPK) pengadaan jasa internet sesuai Perpres No. 46 Tahun 2025, Peraturan LKPP No. 12 Tahun 2021, PMK No. 131 Tahun 2024, dan PMK No. 141/PMK.03/2015.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
