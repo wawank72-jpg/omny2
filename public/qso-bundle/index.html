@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>QSO.MY.ID — Digital HF Transceiver</title>
+  <meta name="description" content="Aplikasi komunikasi suara Push-to-Talk bergaya transceiver HF SDR dual-VFO berbasis WebSocket." />
+  <meta name="theme-color" content="#0b111c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="QSO" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root{
+      --bg:#050912;--line:rgba(148,163,184,.22);--text:#e6eefb;--muted:#94a3b8;
+      --cyan:#38bdf8;--emerald:#34d399;--amber:#fbbf24;--rose:#fb7185;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;padding:0;min-height:100%;background:radial-gradient(circle at top,#111d30 0%,#050912 72%);color:var(--text);font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+    .mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+    .disp{font-family:'Barlow Condensed',system-ui,sans-serif;letter-spacing:.05em}
+    .wrap{padding:10px 8px 20px;display:flex;justify-content:center}
+    .layout{width:100%;max-width:1180px;display:grid;grid-template-columns:1fr;gap:12px;align-items:start}
+    .rig{width:100%;max-width:540px;margin:0 auto;border-radius:24px;border:1px solid rgba(100,116,139,.65);background:linear-gradient(180deg,#1a2433 0%,#101826 52%,#0b111c 100%);padding:12px;box-shadow:0 28px 70px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.08)}
+    .whub{width:100%;max-width:540px;margin:0 auto;border-radius:22px;border:1px solid rgba(100,116,139,.6);background:rgba(11,19,34,.96);box-shadow:0 24px 60px rgba(0,0,0,.62);overflow:hidden;display:flex;flex-direction:column}
+    @media(min-width:1024px){
+      .wrap{padding:16px}
+      .layout{grid-template-columns:minmax(440px,520px) 1fr;gap:16px}
+      .rig,.whub{max-width:none;margin:0}
+      .whub{position:sticky;top:16px;max-height:calc(100vh - 32px)}
+      #wRxFrame{min-height:560px!important}
+    }
+    .whub-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 14px;border-bottom:1px solid #1e293b}
+    .whub-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px;background:#080f1c;border-bottom:1px solid rgba(30,41,59,.85)}
+    .wtab{min-height:36px;border:0;border-radius:8px;background:transparent;color:#94a3b8;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+    .wtab.on{background:rgba(56,189,248,.18);color:#bae6fd;box-shadow:inset 0 0 0 1px rgba(56,189,248,.5)}
+    .wtab.on.amb{background:rgba(245,158,11,.18);color:#fde68a;box-shadow:inset 0 0 0 1px rgba(251,191,36,.5)}
+    .wtab.on.em{background:rgba(16,185,129,.18);color:#a7f3d0;box-shadow:inset 0 0 0 1px rgba(52,211,153,.5)}
+    .wtab.on.ind{background:rgba(99,102,241,.2);color:#c7d2fe;box-shadow:inset 0 0 0 1px rgba(129,140,248,.55)}
+    .whub-body{padding:11px;display:flex;flex-direction:column;gap:9px;min-height:0;flex:1;overflow-y:auto}
+    .wsrcrow{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+    .wbandbox{border:1px solid #1e293b;background:#080f1c;border-radius:10px;padding:7px 8px}
+    .wbandgrid{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin-top:5px}
+    .wbar{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:transparent;color:#cbd5e1;padding:3px 2px;border-radius:6px;cursor:pointer}
+    .wbar:hover{background:rgba(30,41,59,.7)}
+    .wbar.on{background:rgba(56,189,248,.18);box-shadow:inset 0 0 0 1px rgba(56,189,248,.65)}
+    .wbar-track{height:28px;width:100%;display:flex;align-items:flex-end;justify-content:center;padding:0 3px}
+    .wbar-fill{width:100%;border-radius:2px 2px 0 0;background:rgba(56,189,248,.6)}
+    .wlist{display:grid;gap:6px;overflow-y:auto;min-height:240px;max-height:460px;padding-right:2px}
+    .wframe{width:100%;min-height:360px;flex:1;border:1px solid #334155;border-radius:11px;background:#06101f}
+    .wpropimg{width:100%;min-height:210px;height:auto;display:block;object-fit:contain;background:#06101f;border-radius:11px;border:1px solid #1e293b}
+    .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px}
+    .pwr{min-height:38px;border-radius:11px;border:1px solid #475569;background:#0f172a;color:#cbd5e1;font-weight:700;font-size:12px;padding:0 12px;display:flex;align-items:center;gap:6px;cursor:pointer}
+    .pwr.on{border-color:rgba(52,211,153,.75);background:rgba(6,78,59,.6);color:#6ee7b7}
+    .dot{width:8px;height:8px;border-radius:99px;background:#64748b;display:inline-block}
+    .dot.g{background:#34d399}.dot.a{background:#fbbf24}.dot.r{background:#fb7185}
+    .titlebox{text-align:center;min-width:0}
+    .title{font-size:21px;font-weight:700;line-height:1;color:#7dd3fc}
+    .op{font-size:11px;font-weight:700;color:#fcd34d;margin-top:3px}
+    .qrvpill{min-height:34px;border-radius:99px;border:1px solid rgba(52,211,153,.55);background:rgba(6,78,59,.55);color:#6ee7b7;font-size:11px;font-weight:700;padding:0 10px;display:flex;align-items:center;gap:5px;cursor:pointer}
+    .subbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;background:#090f1b;border:1px solid rgba(51,65,85,.7);border-radius:9px;padding:6px 10px;font-size:10.5px;font-weight:700;margin-bottom:9px}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px}
+    .meter{border-radius:12px;border:1px solid rgba(100,116,139,.55);background:linear-gradient(180deg,#131d2d,#0b1320);padding:7px 9px}
+    .meter-hd{display:flex;justify-content:space-between;font-size:11px;font-weight:700}
+    .meter svg{width:100%;height:56px;display:block;margin-top:2px}
+    .vfo{border-radius:12px;border:1px solid rgba(100,116,139,.55);background:#09101d;padding:8px 9px;cursor:pointer}
+    .vfo.act-a{border-color:rgba(251,191,36,.9);box-shadow:0 0 14px rgba(245,158,11,.15)}
+    .vfo.act-b{border-color:rgba(52,211,153,.9);box-shadow:0 0 14px rgba(16,185,129,.15)}
+    .vfo-top{display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap}
+    .chips{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+    .chip{border:0;border-radius:5px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;background:#1e293b;color:#e2e8f0}
+    .chip.rx{background:rgba(16,185,129,.22);color:#6ee7b7}
+    .chip.tx{background:rgba(244,63,94,.28);color:#fda4af}
+    .chip.mode{background:rgba(14,165,233,.28);color:#bae6fd}
+    .vfo-freq{text-align:right;font-size:clamp(19px,5.2vw,26px);font-weight:700;line-height:1.1;margin:6px 0;color:#fff}
+    .vfo-bot{display:flex;justify-content:space-between;font-size:10.5px;font-weight:600;color:#94a3b8;gap:4px}
+    .scope{border-radius:12px;border:1px solid rgba(100,116,139,.55);background:#0d1624;padding:8px;margin-bottom:9px}
+    .scope-hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;margin-bottom:6px;gap:6px;flex-wrap:wrap}
+    .scope-box{border-radius:8px;border:1px solid #334155;overflow:hidden;background:#030c22}
+    .scope-box.a{border-color:rgba(251,191,36,.8)}.scope-box.b{border-color:rgba(52,211,153,.8)}
+    .scope-lbl{display:flex;justify-content:space-between;padding:2px 6px;font-size:10.5px;font-weight:600;background:rgba(6,21,48,.92);color:#e2e8f0}
+    canvas.sc{display:block;width:100%;height:94px}
+    .bar5{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}
+    .sbtn{min-height:36px;border-radius:8px;border:1px solid #334155;background:#141f31;color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer}
+    .sbtn.on{border-color:#38bdf8;background:#38bdf8;color:#08101c}
+    .sbtn.hold{border-color:#f59e0b;background:rgba(245,158,11,.2);color:#fde68a}
+    .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+    .tab{min-height:38px;border-radius:10px;border:1px solid #334155;background:#121c2c;color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer}
+    .tab.on{border-color:#38bdf8;background:rgba(56,189,248,.16);color:#bae6fd}
+    .banner{border-radius:10px;border:1px solid rgba(251,191,36,.75);background:rgba(42,34,12,.75);color:#fcd34d;text-align:center;padding:8px 10px;font-size:12px;font-weight:700;margin-bottom:8px}
+    .banner.tx{border-color:#fb7185;background:rgba(136,19,55,.55);color:#fecdd3}
+    .banner.rx{border-color:#34d399;background:rgba(6,78,59,.48);color:#a7f3d0}
+    .audrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+    .abtn{min-height:40px;border-radius:10px;border:1px solid #334155;background:#121c2c;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer}
+    .abtn.mic{border-color:#34d399;background:rgba(6,78,59,.55);color:#a7f3d0}
+    .abtn.off{border-color:#fb7185;background:rgba(136,19,55,.55);color:#fecdd3}
+    .abtn.mon{border-color:#f59e0b;background:rgba(120,53,15,.55);color:#fde68a}
+    .vuwrap{display:flex;align-items:center;gap:8px;margin-bottom:9px;font-size:10.5px;font-weight:700;color:#94a3b8}
+    .vu{flex:1;height:10px;border-radius:99px;border:1px solid #334155;background:#070d18;overflow:hidden}
+    .vufill{height:100%;width:0;background:linear-gradient(90deg,#38bdf8,#34d399,#fbbf24,#fb7185);transition:width .06s}
+    .potbox,.dspbox{border-radius:11px;border:1px solid #334155;background:#0c1422;padding:10px;margin-bottom:9px}
+    .potbox{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .dspbox{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+    .pttrow{display:grid;grid-template-columns:1.85fr .8fr .75fr .95fr;gap:6px;margin-bottom:9px}
+    .ptt{min-height:58px;border-radius:12px;border:2px solid rgba(52,211,153,.75);background:linear-gradient(180deg,#0b2a26,#081c1a);color:#6ee7b7;font-size:12.5px;font-weight:800;cursor:pointer;touch-action:none;user-select:none;display:flex;align-items:center;justify-content:center;gap:7px}
+    .ptt.tx{border-color:#fb7185;background:linear-gradient(180deg,#be123c,#881337);color:#fff}
+    .ptt.wait{border-color:#f59e0b;background:linear-gradient(180deg,#92400e,#451a03);color:#fde68a}
+    .sidebtn{min-height:58px;border-radius:12px;border:1px solid #334155;background:#141f31;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer}
+    .sidebtn.lock{border-color:#fbbf24;background:rgba(120,53,15,.6);color:#fde68a}
+    .sidebtn.log{border:2px solid rgba(251,191,36,.75);background:#1e1b0f;color:#fcd34d}
+    .bot{display:grid;grid-template-columns:1.25fr 1fr;gap:8px}
+    .bands{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+    .band{min-height:52px;border-radius:11px;border:1px solid #334155;background:#141e2e;color:#f1f5f9;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:4px}
+    .band b{font-size:14px;line-height:1.1}.band small{font-size:10.5px;color:#cbd5e1;margin-top:2px}
+    .band.on{border-color:#38bdf8;background:rgba(56,189,248,.2)}.band.on small{color:#fcd34d}
+    .dialbox{border-radius:12px;border:1px solid #334155;background:linear-gradient(180deg,#131d2d,#0b1220);padding:8px;display:flex;flex-direction:column;justify-content:space-between}
+    .dialrow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}
+    .stepbtn{width:34px;height:42px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#7dd3fc;font-size:20px;font-weight:700;cursor:pointer}
+    .knob{width:88px;height:88px;border-radius:50%;border:2px solid #64748b;background:radial-gradient(circle at 35% 30%,#475569 0%,#1e293b 48%,#090f1a 100%);display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;box-shadow:0 10px 22px rgba(0,0,0,.75)}
+    .knob-in{width:74px;height:74px;border-radius:50%;border:1px solid #475569;background:radial-gradient(circle at 50% 35%,#273449 0%,#0f172a 72%);position:relative}
+    .dimple{width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#0f172a,#334155);border:1px solid #64748b;position:absolute;top:7px;left:50%;transform:translateX(-50%)}
+    .ftr{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #1e293b;margin-top:9px;padding-top:7px;font-size:10.5px;font-weight:700;color:#94a3b8}
+    dialog{background:#101929;color:var(--text);border:1px solid rgba(148,163,184,.3);border-radius:20px;padding:16px;width:min(94vw,430px);box-shadow:0 30px 80px rgba(0,0,0,.8)}
+    dialog::backdrop{background:rgba(2,6,23,.8);backdrop-filter:blur(5px)}
+    .hero{position:relative;height:160px;border-radius:12px;overflow:hidden;margin-bottom:10px;background:#0b1322}
+    .hero img{width:100%;height:100%;object-fit:cover;object-position:center 22%}
+    .hero-sc{position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(16,25,41,.95) 100%);display:flex;flex-direction:column;justify-content:flex-end;padding:10px}
+    label.fld{display:grid;gap:4px;font-size:12px;color:#cbd5e1;margin-bottom:9px}
+    input[type=text],input[type=password]{min-height:42px;border-radius:10px;border:1px solid #334155;background:#080f1c;color:#fff;padding:0 11px;font-size:13px;width:100%}
+    .btnp{width:100%;min-height:44px;border-radius:10px;border:0;background:linear-gradient(180deg,#0ea5e9,#0284c7);color:#fff;font-weight:700;cursor:pointer}
+    .btns{width:100%;min-height:40px;border-radius:10px;border:1px solid #334155;background:#172338;color:#e2e8f0;font-weight:600;cursor:pointer;margin-top:6px}
+    #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0b1322;border:1px solid rgba(56,189,248,.5);color:#fff;padding:9px 15px;border-radius:10px;font-size:12px;font-weight:600;z-index:9999;max-width:92vw;text-align:center}
+    .mtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+    .mtab{min-height:36px;border-radius:9px;border:1px solid #334155;background:#121c2c;color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}
+    .mtab.on{border-color:#fbbf24;background:rgba(245,158,11,.18);color:#fde68a}
+    .badge{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#10b981;color:#041b14;font-size:10px;font-weight:800;line-height:1}
+    .chatbtn{min-height:24px;border-radius:6px;border:1px solid rgba(52,211,153,.55);background:rgba(6,78,59,.48);color:#6ee7b7;font-size:10.5px;font-weight:700;padding:0 8px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+    .dxbtn{min-height:24px;border-radius:6px;border:1px solid rgba(56,189,248,.55);background:rgba(12,74,110,.48);color:#bae6fd;font-size:10.5px;font-weight:700;padding:0 8px;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+    .dxcard{border:1px solid #1e293b;border-radius:10px;background:#09101d;padding:8px 9px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+    .dxcard.id{border-color:rgba(251,113,133,.55);background:rgba(136,19,55,.16)}
+    .dxlink{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 11px;border-radius:11px;border:1px solid #334155;background:#091221;color:#e2e8f0;text-decoration:none;font-size:12px}
+    .chatbox{height:230px;overflow-y:auto;border:1px solid #334155;border-radius:11px;background:#070e1a;padding:8px;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+    .chatmsg{border-radius:9px;border:1px solid #1e293b;background:#0f192b;padding:7px 9px;font-size:12px;line-height:1.35;max-width:92%;align-self:flex-start}
+    .chatmsg.me{border-color:rgba(56,189,248,.45);background:rgba(14,165,233,.14);align-self:flex-end}
+    .chatmeta{display:flex;justify-content:space-between;gap:10px;font-size:10.5px;font-weight:700;margin-bottom:2px}
+    .hidden{display:none!important}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="layout">
+    <main class="rig" aria-label="Radio Transceiver QSO.MY.ID">
+      <header class="hdr">
+        <button id="btnPwr" class="pwr" type="button"><span id="pwrDot" class="dot"></span><span id="pwrTxt">OFF</span></button>
+        <div class="titlebox">
+          <div id="rigTitle" class="title disp">QSO.MY.ID</div>
+          <div id="rigOp" class="op mono">OP: BELUM MASUK</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button id="btnQrvTop" class="qrvpill mono" type="button"><span class="dot g"></span><span id="qrvCount">QRV:0</span></button>
+        </div>
+      </header>
+
+      <div class="subbar">
+        <span style="color:#6ee7b7;display:flex;align-items:center;gap:5px"><span id="liveDot" class="dot"></span><span id="liveTxt">LIVE: WSS AUDIO 16kHz</span></span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button id="btnDxTop" type="button" class="dxbtn">DX LIVE</button>
+          <button id="btnChatTop" type="button" class="chatbtn"><span>PESAN</span><span id="chatBadge" class="badge hidden">0</span></button>
+          <span id="utcTxt" class="mono" style="color:#fcd34d">00:00:00Z</span>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="meter">
+          <div class="meter-hd"><span style="color:#cbd5e1">MAIN <span id="mLbl" style="color:#7dd3fc">S-MTR</span></span><span id="mVal" class="mono" style="color:#7dd3fc">S0</span></div>
+          <svg viewBox="0 0 220 76">
+            <path d="M46 58 A72 72 0 0 1 124 22" fill="none" stroke="#475569" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M127 22 A72 72 0 0 1 174 58" fill="none" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/>
+            <text x="36" y="55" fill="#cbd5e1" font-size="11" font-weight="700">1</text>
+            <text x="53" y="34" fill="#cbd5e1" font-size="11" font-weight="700">3</text>
+            <text x="77" y="20" fill="#cbd5e1" font-size="11" font-weight="700">5</text>
+            <text x="102" y="15" fill="#cbd5e1" font-size="11" font-weight="700">7</text>
+            <text x="128" y="20" fill="#f87171" font-size="10.5" font-weight="700">+20</text>
+            <text x="151" y="35" fill="#f87171" font-size="10.5" font-weight="700">+40</text>
+            <text x="166" y="55" fill="#f87171" font-size="10.5" font-weight="700">+60</text>
+            <line id="needleM" x1="110" y1="78" x2="72" y2="38" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="110" cy="78" r="6" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div class="meter">
+          <div class="meter-hd"><span style="color:#cbd5e1">SUB <span style="color:#fcd34d">SWR</span></span><span id="sVal" class="mono" style="color:#fcd34d">S0 · 1.1</span></div>
+          <svg viewBox="0 0 220 76">
+            <path d="M46 58 A72 72 0 0 1 124 22" fill="none" stroke="#475569" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M127 22 A72 72 0 0 1 174 58" fill="none" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/>
+            <text x="36" y="55" fill="#cbd5e1" font-size="11" font-weight="700">1</text>
+            <text x="53" y="34" fill="#cbd5e1" font-size="11" font-weight="700">3</text>
+            <text x="77" y="20" fill="#cbd5e1" font-size="11" font-weight="700">5</text>
+            <text x="102" y="15" fill="#cbd5e1" font-size="11" font-weight="700">7</text>
+            <text x="128" y="20" fill="#f87171" font-size="10.5" font-weight="700">+20</text>
+            <text x="151" y="35" fill="#f87171" font-size="10.5" font-weight="700">+40</text>
+            <text x="166" y="55" fill="#f87171" font-size="10.5" font-weight="700">+60</text>
+            <line id="needleS" x1="110" y1="78" x2="72" y2="38" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="110" cy="78" r="6" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div id="vfoACard" class="vfo act-a">
+          <div class="vfo-top">
+            <div class="chips"><span id="chipRxA" class="chip rx">RX</span><button id="btnModeA" type="button" class="chip mode">LSB</button><button id="btnFilA" type="button" class="chip">FIL2 2.4k</button></div>
+            <button id="btnStep" type="button" class="chip mono" style="background:transparent;color:#cbd5e1">1kHz</button>
+          </div>
+          <div id="freqA" class="vfo-freq mono">7.070.000</div>
+          <div class="vfo-bot"><span id="subA">40m VFO-A (LSB)</span><span id="ritTxt" class="mono" style="color:#fcd34d">RIT +0.00</span></div>
+        </div>
+        <div id="vfoBCard" class="vfo">
+          <div class="vfo-top">
+            <div class="chips"><span class="chip rx">DUAL-W</span><button id="btnModeB" type="button" class="chip mode">USB</button></div>
+            <span class="mono" style="font-size:10px;color:#cbd5e1">SIMPLEX</span>
+          </div>
+          <div id="freqB" class="vfo-freq mono">14.195.000</div>
+          <div class="vfo-bot"><span id="subB">20m VFO-B (USB)</span><span>DX WATCH</span></div>
+        </div>
+      </div>
+
+      <section class="scope">
+        <div class="scope-hd">
+          <span style="color:#fcd34d">HF SPECTRUM <span id="badgeFix" class="chip mode">FIX</span> <span id="badgeVfo" class="chip tx">MAIN</span></span>
+          <span id="spanTxt" class="mono" style="color:#cbd5e1">AF 16kHz · ±100kHz</span>
+        </div>
+        <div id="scopeGrid" class="row2" style="margin-bottom:0">
+          <div id="boxA" class="scope-box a"><div class="scope-lbl mono"><span id="aL">6.970</span><span style="color:#fcd34d">A</span><span id="aR">7.170</span></div><canvas id="scA" class="sc" width="320" height="110"></canvas></div>
+          <div id="boxB" class="scope-box"><div class="scope-lbl mono"><span id="bL">14.095</span><span style="color:#6ee7b7">B</span><span id="bR">14.295</span></div><canvas id="scB" class="sc" width="320" height="110"></canvas></div>
+        </div>
+        <div class="bar5">
+          <button id="btnSpan" type="button" class="sbtn">SPAN</button>
+          <button id="btnHold" type="button" class="sbtn">HOLD</button>
+          <button id="btnFix" type="button" class="sbtn">FIX</button>
+          <button id="btnAB" type="button" class="sbtn">A/B</button>
+          <button id="btnDual" type="button" class="sbtn on">DUAL</button>
+        </div>
+      </section>
+
+      <div class="tabs">
+        <button id="tabAudio" type="button" class="tab on">AUDIO &amp; VU</button>
+        <button id="tabPot" type="button" class="tab">POTENSIO (4)</button>
+        <button id="tabDsp" type="button" class="tab">RF / DSP (12)</button>
+      </div>
+
+      <div id="paneAudio">
+        <div id="banner" class="banner mono">OFFLINE · TEKAN ON UNTUK MASUK</div>
+        <div class="audrow">
+          <button id="btnSpk" type="button" class="abtn">SPK</button>
+          <button id="btnMic" type="button" class="abtn mic">MIC ON</button>
+          <button id="btnMoni" type="button" class="abtn">MONI</button>
+        </div>
+        <div class="vuwrap"><span class="mono">VU</span><div class="vu"><div id="vuFill" class="vufill"></div></div><span id="vuPct" class="mono">0%</span></div>
+      </div>
+
+      <div id="panePot" class="potbox hidden">
+        <label class="fld" style="margin:0"><span>AF GAIN <b id="lblAf" class="mono" style="color:#7dd3fc">100%</b></span><input id="rngAf" type="range" min="0" max="150" value="100"/></label>
+        <label class="fld" style="margin:0"><span>MIC GAIN <b id="lblMic" class="mono" style="color:#7dd3fc">100%</b></span><input id="rngMic" type="range" min="0" max="180" value="100"/></label>
+        <label class="fld" style="margin:0"><span>SQUELCH <b id="lblSq" class="mono" style="color:#7dd3fc">0%</b></span><input id="rngSq" type="range" min="0" max="100" value="0"/></label>
+        <label class="fld" style="margin:0"><span>MONI LVL <b id="lblMon" class="mono" style="color:#7dd3fc">20%</b></span><input id="rngMon" type="range" min="0" max="60" value="20"/></label>
+      </div>
+
+      <div id="paneDsp" class="dspbox hidden"></div>
+
+      <div class="pttrow">
+        <button id="ptt" type="button" class="ptt"><span id="pttDot" class="dot g"></span><span id="pttTxt">PTT RX STANDBY</span></button>
+        <button id="btnLock" type="button" class="sidebtn">LOCK</button>
+        <button id="btnQrv" type="button" class="sidebtn" style="color:#7dd3fc">QRV</button>
+        <button id="btnLog" type="button" class="sidebtn log">LOG/QSL</button>
+      </div>
+
+      <div class="bot">
+        <div id="bandGrid" class="bands"></div>
+        <div class="dialbox">
+          <div style="text-align:center;font-size:10.5px;font-weight:700"><span class="dot a"></span> MAIN / SUB DIAL <span class="dot g"></span></div>
+          <div class="dialrow">
+            <button id="dialMinus" type="button" class="stepbtn">−</button>
+            <div id="knob" class="knob" role="slider" aria-label="Tuning dial"><div id="knobIn" class="knob-in"><span class="dimple"></span></div></div>
+            <button id="dialPlus" type="button" class="stepbtn">+</button>
+          </div>
+          <div class="row2" style="margin-bottom:0">
+            <button id="btnSwap" type="button" class="sbtn" style="color:#fcd34d">MAIN/SUB</button>
+            <button id="btnEq" type="button" class="sbtn">A = B</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="ftr">
+        <span style="display:flex;align-items:center;gap:5px"><span id="ftDot" class="dot"></span>QSO.MY.ID · WSS 16kHz</span>
+        <span class="mono">TOT 60s</span>
+      </footer>
+    </main>
+
+    <section id="worldHub" class="whub" aria-label="Dunia HF Live dan Peta Propagasi">
+      <div class="whub-hd">
+        <div style="min-width:0">
+          <div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:7px">
+            <span class="disp" style="font-size:20px;font-weight:700;color:#7dd3fc;line-height:1">Dunia HF Live</span>
+            <span id="wTotal" class="mono" style="font-size:11.5px;color:#cbd5e1;font-weight:600">Memuat…</span>
+          </div>
+          <div style="font-size:10.5px;color:#94a3b8;margin-top:3px;display:flex;flex-wrap:wrap;gap:6px">
+            <span id="wMeta">DXSummit.fi · POTA · SOTA</span>
+            <span id="wSolar" class="mono" style="color:#fde68a;font-weight:600">NOAA: Memuat…</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          <button id="wBtnRefresh" type="button" class="sbtn" style="min-height:32px;padding:0 9px;font-size:11px;color:#7dd3fc">Segarkan</button>
+          <button id="wBtnFull" type="button" class="sbtn" style="min-height:32px;padding:0 9px;font-size:11px">Layar Penuh</button>
+        </div>
+      </div>
+
+      <div class="whub-tabs">
+        <button id="wTabRx" type="button" class="wtab on em">RX Dunia</button>
+        <button id="wTabSpots" type="button" class="wtab">On Air</button>
+        <button id="wTabProp" type="button" class="wtab">Peta HF</button>
+        <button id="wTabWeb" type="button" class="wtab">Web Dunia</button>
+      </div>
+
+      <div id="wPaneSpots" class="whub-body hidden">
+        <div class="wsrcrow">
+          <button id="wSrcAll" type="button" class="sbtn on" style="min-height:33px;font-size:10.5px">Semua</button>
+          <button id="wSrcDx" type="button" class="sbtn" style="min-height:33px;font-size:10.5px">DX</button>
+          <button id="wSrcPota" type="button" class="sbtn" style="min-height:33px;font-size:10.5px">POTA</button>
+          <button id="wSrcSota" type="button" class="sbtn" style="min-height:33px;font-size:10.5px">SOTA</button>
+        </div>
+        <div class="wbandbox">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px">
+            <span style="color:#cbd5e1;font-weight:600">Aktivitas per band saat ini</span>
+            <button id="wBandReset" type="button" class="hidden" style="border:0;background:transparent;color:#7dd3fc;font-size:10.5px;cursor:pointer;padding:0">Semua band</button>
+          </div>
+          <div id="wBandBars" class="wbandgrid"></div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <input id="wSearch" type="text" placeholder="Cari callsign, negara, taman, puncak, atau freq…" style="flex:1;min-width:0;min-height:36px"/>
+          <button id="wBtnId" type="button" class="sbtn" style="min-height:36px;padding:0 10px;font-size:11px">ID (0)</button>
+        </div>
+        <div id="wList" class="wlist"></div>
+      </div>
+
+      <div id="wPaneRx" class="whub-body">
+        <div id="wRxNodes" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;border:1px solid #1e293b;border-radius:10px;background:#080f1c;padding:7px 9px;font-size:11px">
+          <div style="min-width:0">
+            <b id="wRxTitle" style="color:#fff;display:block">VK4DL/SDR2 — Australia</b>
+            <small id="wRxSub" style="color:#94a3b8;font-size:10px">13 profil HF amatir lengkap (Queensland, Australia) · Tekan Play di dalam receiver untuk mendengar audio.</small>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;flex-shrink:0">
+            <button id="wRxTuneVfo" type="button" class="sbtn" style="min-height:29px;padding:0 9px;font-size:10.5px;color:#7dd3fc">Tune ke VFO</button>
+            <a id="wRxTwente" href="http://websdr.ewi.utwente.nl:8901/?tune=7070.0lsb" target="_blank" rel="noopener noreferrer" class="sbtn" style="min-height:29px;padding:0 9px;font-size:10.5px;text-decoration:none;display:inline-flex;align-items:center;color:#6ee7b7">Twente ↗</a>
+            <a id="wRxExt" href="https://sdr2.vk4dl.com/" target="_blank" rel="noopener noreferrer" class="sbtn" style="min-height:29px;padding:0 9px;font-size:10.5px;text-decoration:none;display:inline-flex;align-items:center">Tab Baru ↗</a>
+          </div>
+        </div>
+        <iframe id="wRxFrame" class="wframe" style="min-height:500px" src="about:blank" title="Receiver HF Internet Dunia" allow="autoplay" referrerpolicy="no-referrer"></iframe>
+        <div style="font-size:10.5px;color:#94a3b8">Seluruh stasiun di atas adalah receiver <b>HF asli via HTTPS</b> (bukan simulasi). Cukup klik tombol <b>Play / Audio</b> di dalam layar receiver untuk langsung mendengar sinyal HF dunia dengan Wi-Fi dan laptop saja. Klik tombol band (80m–10m) di radio kiri untuk ikut menyetel frekuensi receiver.</div>
+      </div>
+
+      <div id="wPaneProp" class="whub-body hidden">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center">
+          <div style="display:flex;gap:4px;background:#080f1c;padding:3px;border-radius:8px">
+            <button id="wPropMuf" type="button" class="sbtn on" style="min-height:31px;padding:0 10px;font-size:11px">MUF Dunia</button>
+            <button id="wPropDrap" type="button" class="sbtn" style="min-height:31px;padding:0 10px;font-size:11px">D-RAP NOAA</button>
+          </div>
+          <a id="wPropLink" href="https://prop.kc2g.com/renders/current/mufd-normal-now.svg" target="_blank" rel="noopener noreferrer" class="sbtn" style="min-height:31px;padding:0 10px;font-size:11px;text-decoration:none;display:inline-flex;align-items:center;color:#7dd3fc">Ukuran Penuh ↗</a>
+        </div>
+        <img id="wPropImg" class="wpropimg" src="https://prop.kc2g.com/renders/current/mufd-normal-now.svg" alt="Peta MUF propagasi HF dunia langsung dari KC2G" referrerpolicy="no-referrer"/>
+        <div id="wPropFallback" class="hidden" style="min-height:180px;border:1px solid #1e293b;border-radius:11px;background:#080f1c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:18px;text-align:center;font-size:12px;color:#94a3b8">
+          <span>Peta sementara tidak bisa dimuat langsung di halaman ini.</span>
+          <a id="wPropFbLink" href="https://prop.kc2g.com/renders/current/mufd-normal-now.svg" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc">Buka peta di tab baru ↗</a>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
+          <div style="border:1px solid #1e293b;border-radius:10px;background:#080f1c;padding:8px"><small style="color:#94a3b8;font-size:10.5px">Solar Flux</small><div id="wSfiVal" class="mono" style="font-size:17px;font-weight:700;color:#fcd34d;margin-top:2px">—</div></div>
+          <div style="border:1px solid #1e293b;border-radius:10px;background:#080f1c;padding:8px"><small style="color:#94a3b8;font-size:10.5px">Indeks Kp</small><div id="wKpVal" class="mono" style="font-size:17px;font-weight:700;color:#7dd3fc;margin-top:2px">—</div></div>
+          <div style="border:1px solid #1e293b;border-radius:10px;background:#080f1c;padding:8px"><small style="color:#94a3b8;font-size:10.5px">Kondisi HF</small><div id="wCondVal" class="mono" style="font-size:13px;font-weight:700;color:#6ee7b7;margin-top:5px">—</div></div>
+        </div>
+        <p style="margin:0;border:1px solid #1e293b;border-radius:10px;background:#080f1c;padding:9px 11px;font-size:11.5px;line-height:1.45;color:#cbd5e1">Data diambil langsung dari jaringan <b>KC2G Ionosonde</b> dan <b>NOAA SWPC</b>. Semakin tinggi MUF di atas Indonesia, semakin tinggi band HF (20m, 15m, 10m) yang terbuka untuk komunikasi jarak jauh.</p>
+      </div>
+
+      <div id="wPaneWeb" class="whub-body hidden">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center">
+          <div style="display:flex;flex-wrap:wrap;gap:4px;background:#080f1c;padding:3px;border-radius:8px">
+            <button id="wWebPsk" type="button" class="sbtn on" style="min-height:31px;padding:0 9px;font-size:11px">PSK Reporter</button>
+            <button id="wWebDxSum" type="button" class="sbtn" style="min-height:31px;padding:0 9px;font-size:11px">DXSummit</button>
+            <button id="wWebDxHeat" type="button" class="sbtn" style="min-height:31px;padding:0 9px;font-size:11px">DXHeat</button>
+          </div>
+          <a id="wWebExt" href="https://pskreporter.info/pskmap.html" target="_blank" rel="noopener noreferrer" class="sbtn" style="min-height:31px;padding:0 10px;font-size:11px;text-decoration:none;display:inline-flex;align-items:center;color:#7dd3fc">Buka Tab Baru ↗</a>
+        </div>
+        <div id="wWebNote" style="font-size:11px;color:#94a3b8">Peta propagasi langsung FT8 / CW / WSPR seluruh dunia. Jika kosong karena aturan browser, klik Buka Tab Baru.</div>
+        <iframe id="wWebFrame" class="wframe" src="about:blank" title="Halaman Radio Amatir Dunia" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px">
+          <a class="dxlink" style="padding:7px 8px;font-size:11px" href="http://websdr.ewi.utwente.nl:8901/" target="_blank" rel="noopener noreferrer"><span>WebSDR Twente</span><span>↗</span></a>
+          <a class="dxlink" style="padding:7px 8px;font-size:11px" href="http://rx.kiwisdr.com/" target="_blank" rel="noopener noreferrer"><span>KiwiSDR</span><span>↗</span></a>
+          <a class="dxlink" style="padding:7px 8px;font-size:11px" href="https://pota.app/" target="_blank" rel="noopener noreferrer"><span>POTA.app</span><span>↗</span></a>
+          <a class="dxlink" style="padding:7px 8px;font-size:11px" href="https://sotawatch.sota.org.uk/" target="_blank" rel="noopener noreferrer"><span>SOTAwatch</span><span>↗</span></a>
+          <a class="dxlink" style="padding:7px 8px;font-size:11px" href="https://www.receiverbook.de/" target="_blank" rel="noopener noreferrer"><span>ReceiverBook</span><span>↗</span></a>
+          <a class="dxlink" style="padding:7px 8px;font-size:11px" href="http://www.websdr.org/" target="_blank" rel="noopener noreferrer"><span>WebSDR.org</span><span>↗</span></a>
+        </div>
+      </div>
+    </section>
+    </div>
+  </div>
+
+  <dialog id="dlgSet">
+    <form id="frmLogin">
+      <div class="hero"><img src="foto.jpg" alt="QSO.MY.ID"/><div class="hero-sc"><div class="disp" style="font-size:22px;font-weight:700;color:#fff">Masuk QSO.MY.ID</div><small style="color:#cbd5e1">Aplikasi komunikasi, bukan aplikasi resmi ORARI</small></div></div>
+      <label class="fld">Callsign<input id="inCall" type="text" required minlength="2" maxlength="16" autocapitalize="characters" placeholder="YC1ABC"/></label>
+      <label class="fld">Kode akses (tidak disimpan permanen di browser)<input id="inCode" type="password" required autocomplete="off" placeholder="Masukkan kode akses"/></label>
+      <div class="row2" style="margin-bottom:4px">
+        <label class="fld">Frekuensi (MHz)<input id="inFreq" type="text" required maxlength="12" value="7.070.000"/></label>
+        <label class="fld">Band / Mode<input id="inBand" type="text" required maxlength="16" value="40m LSB"/></label>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1;margin-bottom:10px"><input id="inLoc" type="checkbox"/> Tampilkan lokasi perkiraan di peta</label>
+      <button id="btnGo" class="btnp" type="submit">Sambungkan</button>
+      <button id="btnDisc" class="btns hidden" type="button">Putuskan Koneksi</button>
+      <button id="btnCloseSet" class="btns" type="button">Tutup</button>
+    </form>
+  </dialog>
+
+  <dialog id="dlgQrv" style="width:min(96vw,580px)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+      <b id="qrvTitle">Stasiun QRV</b>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button id="btnMapId" type="button" class="sbtn on" style="padding:0 10px;min-height:32px">INDONESIA</button>
+        <button id="btnMapWorld" type="button" class="sbtn" style="padding:0 10px;min-height:32px">DUNIA</button>
+        <button id="btnCloseQrv" type="button" class="sbtn" style="padding:0 12px;min-height:32px">Tutup</button>
+      </div>
+    </div>
+    <div style="border-radius:10px;overflow:hidden;border:1px solid #334155;margin-bottom:10px;background:#061224">
+      <svg id="mapSvg" viewBox="718 1784 176 96" style="width:100%;height:auto;display:block">
+        <rect id="mapBg" x="718" y="1784" width="176" height="96" fill="#061224"/>
+        <line id="eqLine" x1="718" y1="1829.6" x2="894" y2="1829.6" stroke="#38bdf8" stroke-opacity="0.2" stroke-width="0.3" stroke-dasharray="2 2"/>
+        <path id="worldPath" fill="#1f4668" stroke="#4a84b0" stroke-width="0.45" fill-rule="evenodd"/>
+        <g id="mapLabels"></g>
+        <g id="mapPins"></g>
+      </svg>
+      <div style="padding:5px 9px;font-size:10.5px;color:#94a3b8;border-top:1px solid #1e293b">Default zoom ke Indonesia (Sabang–Merauke). Pilih DUNIA untuk stasiun luar negeri.</div>
+    </div>
+    <div id="rosterBox" style="max-height:220px;overflow-y:auto;display:grid;gap:6px"></div>
+  </dialog>
+
+  <dialog id="dlgLog" style="width:min(96vw,540px)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px">
+      <b style="color:#fcd34d">LOGBOOK · KARTU QSL · PESAN</b>
+      <button id="btnCloseLog" type="button" class="sbtn" style="padding:0 12px;min-height:32px">Tutup</button>
+    </div>
+    <div class="mtabs">
+      <button id="ltabLog" type="button" class="mtab on">LOGBOOK</button>
+      <button id="ltabQsl" type="button" class="mtab">KARTU QSL</button>
+      <button id="ltabChat" type="button" class="mtab"><span>PESAN</span><span id="chatTabBadge" class="badge hidden">0</span></button>
+    </div>
+
+    <div id="paneLog">
+      <form id="frmLog" style="display:grid;gap:6px;margin-bottom:10px">
+        <div style="display:grid;grid-template-columns:1.4fr .8fr .8fr;gap:6px">
+          <input id="logCall" type="text" required placeholder="Callsign lawan"/>
+          <input id="logRstS" type="text" value="59" placeholder="RST S"/>
+          <input id="logRstR" type="text" value="59" placeholder="RST R"/>
+        </div>
+        <div style="display:flex;gap:6px">
+          <input id="logNote" type="text" placeholder="Catatan / QTH"/>
+          <button type="submit" class="btnp" style="width:auto;padding:0 14px">Simpan</button>
+          <button id="btnLogCsv" type="button" class="sbtn" style="padding:0 11px;min-height:42px">CSV</button>
+        </div>
+      </form>
+      <div id="logList" style="max-height:240px;overflow-y:auto;display:grid;gap:6px"></div>
+    </div>
+
+    <div id="paneQsl" class="hidden">
+      <div style="border-radius:11px;overflow:hidden;border:1px solid rgba(251,191,36,.45);background:#071120;margin-bottom:9px">
+        <canvas id="qslCanvas" width="1040" height="600" style="width:100%;height:auto;display:block"></canvas>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px">
+        <input id="qslFrom" type="text" maxlength="16" placeholder="DE (Callsign Anda)" style="min-height:36px"/>
+        <input id="qslTo" type="text" maxlength="16" placeholder="TO (Callsign Lawan)" style="min-height:36px"/>
+        <input id="qslFreq" type="text" maxlength="16" placeholder="Frekuensi (MHz)" style="min-height:36px"/>
+        <input id="qslMode" type="text" maxlength="10" placeholder="Mode (LSB/USB)" style="min-height:36px"/>
+      </div>
+      <div style="display:grid;grid-template-columns:1.3fr .65fr .65fr;gap:6px;margin-bottom:6px">
+        <input id="qslUtc" type="text" maxlength="24" placeholder="Waktu UTC" style="min-height:36px"/>
+        <input id="qslRs" type="text" maxlength="8" value="59" placeholder="RST S" style="min-height:36px"/>
+        <input id="qslRr" type="text" maxlength="8" value="59" placeholder="RST R" style="min-height:36px"/>
+      </div>
+      <input id="qslNote" type="text" maxlength="64" placeholder="Keterangan / QTH / Terima kasih atas QSO" style="min-height:36px;margin-bottom:8px"/>
+      <button id="btnQslDl" type="button" class="btnp">Unduh Kartu e-QSL (PNG)</button>
+    </div>
+
+    <div id="paneChat" class="hidden">
+      <div style="font-size:11px;color:#94a3b8;margin-bottom:6px">Pesan teks langsung di kanal <b id="chatChLbl" class="mono" style="color:#7dd3fc">7.070.000</b> MHz</div>
+      <div id="chatList" class="chatbox"></div>
+      <form id="frmChat" style="display:flex;gap:6px">
+        <input id="chatInput" type="text" maxlength="280" placeholder="Tulis pesan untuk rekan di kanal…"/>
+        <button id="btnChatSend" type="submit" class="btnp" style="width:auto;padding:0 16px">Kirim</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="dlgDx" style="width:min(96vw,560px)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px">
+      <div>
+        <b style="color:#7dd3fc">MONITOR QSO HF DUNIA (LIVE)</b>
+        <div id="dxMeta" style="font-size:10.5px;color:#94a3b8;margin-top:2px">Sumber: DXSummit.fi / HamQTH</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button id="btnDxRefresh" type="button" class="sbtn" style="padding:0 10px;min-height:32px">Segarkan</button>
+        <button id="btnCloseDx" type="button" class="sbtn" style="padding:0 12px;min-height:32px">Tutup</button>
+      </div>
+    </div>
+    <div class="mtabs" style="grid-template-columns:repeat(4,1fr)">
+      <button id="dtabDx" type="button" class="mtab on">DX</button>
+      <button id="dtabPota" type="button" class="mtab">POTA</button>
+      <button id="dtabSota" type="button" class="mtab">SOTA</button>
+      <button id="dtabListen" type="button" class="mtab">DENGAR</button>
+    </div>
+    <div id="paneDxSpots">
+      <div style="display:flex;gap:6px;margin-bottom:7px;flex-wrap:wrap">
+        <input id="dxSearch" type="text" placeholder="Cari callsign / negara / referensi…" style="flex:1;min-width:150px;min-height:36px"/>
+        <button id="btnDxId" type="button" class="sbtn" style="padding:0 10px;min-height:36px">ID</button>
+        <button id="btnDxMe" type="button" class="sbtn" style="padding:0 10px;min-height:36px;color:#fde68a">CARI SAYA</button>
+      </div>
+      <div id="dxBands" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px"></div>
+      <div id="dxList" style="max-height:310px;overflow-y:auto;display:grid;gap:6px"></div>
+    </div>
+    <div id="paneDxListen" class="hidden" style="display:grid;gap:8px">
+      <div style="border-radius:10px;border:1px solid rgba(251,191,36,.35);background:rgba(245,158,11,.1);padding:9px;font-size:11.5px;color:#fef3c7;line-height:1.45">
+        Seluruh data diambil langsung dari jaringan radio amatir dunia (DXSummit/HamQTH, POTA, SOTA, NOAA). Callsign Anda muncul di DXHeat/DXSummit/PSKReporter hanya bila memancar lewat radio HF asli ke udara.
+      </div>
+      <a class="dxlink" href="http://websdr.ewi.utwente.nl:8901/" target="_blank" rel="noopener noreferrer"><span><b style="color:#6ee7b7">WebSDR Twente (Belanda)</b><br/><small style="color:#94a3b8">Dengar band HF 160m–10m asli langsung di browser</small></span><span>↗</span></a>
+      <a class="dxlink" href="http://rx.kiwisdr.com/" target="_blank" rel="noopener noreferrer"><span><b style="color:#7dd3fc">Peta KiwiSDR Global</b><br/><small style="color:#94a3b8">Cari Bandung/Jakarta, Thailand, Filipina, Jepang</small></span><span>↗</span></a>
+      <a id="dxPskLink" class="dxlink" href="https://pskreporter.info/pskmap.html" target="_blank" rel="noopener noreferrer"><span><b style="color:#a5b4fc">PSK Reporter</b><br/><small style="color:#94a3b8">Peta propagasi FT8/FT4/WSPR langsung</small></span><span>↗</span></a>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <a class="dxlink" href="https://pota.app/" target="_blank" rel="noopener noreferrer"><b style="color:#6ee7b7">POTA.app</b><span>↗</span></a>
+        <a class="dxlink" href="https://sotawatch.sota.org.uk/" target="_blank" rel="noopener noreferrer"><b style="color:#fcd34d">SOTAwatch</b><span>↗</span></a>
+        <a class="dxlink" href="https://dxheat.com/" target="_blank" rel="noopener noreferrer"><b>DXHeat.com</b><span>↗</span></a>
+        <a class="dxlink" href="https://www.dxsummit.fi/" target="_blank" rel="noopener noreferrer"><b>DXSummit.fi</b><span>↗</span></a>
+        <a class="dxlink" href="https://www.receiverbook.de/" target="_blank" rel="noopener noreferrer"><b>ReceiverBook</b><span>↗</span></a>
+        <a class="dxlink" href="http://www.websdr.org/" target="_blank" rel="noopener noreferrer"><b>Direktori WebSDR</b><span>↗</span></a>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" class="hidden"></div>
+  <script src="world-map.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
